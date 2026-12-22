@@ -1,0 +1,30 @@
+# Local CORS proxy between ONLYOFFICE AI Tools and the Proton Lumo API.
+# It forwards every request unchanged to Lumo and adds the CORS headers
+# that Lumo does not send. It stores no API key.
+{
+	# Do not open port 80; only the HTTPS port below is used.
+	auto_https disable_redirects
+}
+
+https://localhost:8787 {
+	# Only reachable from this computer.
+	bind 127.0.0.1 [::1]
+
+	# Browser preflight: answer it here, Lumo does not.
+	@preflight method OPTIONS
+	handle @preflight {
+		header Access-Control-Allow-Origin "*"
+		header Access-Control-Allow-Methods "GET, POST, OPTIONS"
+		header Access-Control-Allow-Headers "{http.request.header.Access-Control-Request-Headers}"
+		header Access-Control-Max-Age "86400"
+		respond 204
+	}
+
+	# Everything else goes to Lumo, with the CORS header added to the answer.
+	handle {
+		reverse_proxy https://lumo-api.proton.me {
+			header_up Host {upstream_hostport}
+			header_down Access-Control-Allow-Origin "*"
+		}
+	}
+}
